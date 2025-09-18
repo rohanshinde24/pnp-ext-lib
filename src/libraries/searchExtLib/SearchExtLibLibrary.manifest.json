@@ -1,0 +1,8 @@
+{
+  "id": "f5dd189a-de25-48a8-8aea-0a6bf7c90b90",
+  "alias": "SearchExtLibLibrary",
+  "componentType": "Library",
+
+  "version": "*",
+  "manifestVersion": 2
+}

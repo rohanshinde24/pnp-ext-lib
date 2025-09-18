@@ -1,0 +1,18 @@
+{
+  "@microsoft/generator-sharepoint": {
+    "plusBeta": false,
+    "isCreatingSolution": true,
+    "nodeVersion": "22.15.0",
+    "sdksVersions": {},
+    "version": "1.21.1",
+    "libraryName": "search-ext-lib",
+    "libraryId": "878d11c3-d2e7-4a4b-8558-61f29fa797a8",
+    "environment": "spo",
+    "packageManager": "npm",
+    "solutionName": "SearchExtLib",
+    "solutionShortDescription": "SearchExtLib description",
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "componentType": "library"
+  }
+}
