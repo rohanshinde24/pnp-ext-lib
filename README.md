@@ -1,10 +1,9 @@
-# search-ext-lib
+# pnp-ext-lib
+PnP Modern Search Extensibility Library for USC
 
 ## Summary
 
-Short summary on functionality and used technologies.
-
-[picture of the solution in action, if possible]
+This SharePoint Framework extension library provides intelligent search suggestions for USC's SharePoint environment. It includes a custom suggestion provider that uses NLP to understand user intent and provides contextual suggestions from FAQs, Training Videos, Reports, and Glossary content.
 
 ## Used SharePoint Framework Version
 
@@ -14,25 +13,27 @@ Short summary on functionality and used technologies.
 
 - [SharePoint Framework](https://aka.ms/spfx)
 - [Microsoft 365 tenant](https://docs.microsoft.com/en-us/sharepoint/dev/spfx/set-up-your-developer-tenant)
+- [PnP Modern Search](https://github.com/microsoft-search/pnp-modern-search)
 
 > Get your own free development tenant by subscribing to [Microsoft 365 developer program](http://aka.ms/o365devprogram)
 
 ## Prerequisites
 
-> Any special pre-requisites?
+- SharePoint Framework 1.21.1 or later
+- PnP Modern Search solution deployed
+- Access to USC SharePoint lists (FAQs, Training, Reports, etc.)
 
 ## Solution
 
 | Solution    | Author(s)                                               |
 | ----------- | ------------------------------------------------------- |
-| folder name | Author details (name, company, twitter alias with link) |
+| pnp-ext-lib | Rohan Shinde (USC) |
 
 ## Version history
 
 | Version | Date             | Comments        |
 | ------- | ---------------- | --------------- |
-| 1.1     | March 10, 2021   | Update comment  |
-| 1.0     | January 29, 2021 | Initial release |
+| 1.0     | January 2025     | Initial release with USC NLP Suggestions Provider |
 
 ## Disclaimer
 
@@ -44,30 +45,47 @@ Short summary on functionality and used technologies.
 
 - Clone this repository
 - Ensure that you are at the solution folder
-- in the command-line run:
+- In the command-line run:
   - **npm install**
-  - **gulp serve**
-
-> Include any additional steps as needed.
+  - **gulp build**
+  - **gulp bundle --ship**
+  - **gulp package-solution --ship**
+- Deploy the generated `.sppkg` file to your SharePoint App Catalog
+- Configure PnP Search Box web part to use "USC NLP Suggestions" provider
 
 ## Features
 
-Description of the extension that expands upon high-level summary above.
+This extension provides intelligent search suggestions with the following capabilities:
 
-This extension illustrates the following concepts:
+### USC NLP Suggestions Provider
+- **Intent Recognition**: Understands user queries to determine if they're looking for training, glossary terms, reports, or general help
+- **Contextual Suggestions**: Provides relevant suggestions based on query intent
+- **Multi-Source Search**: Searches across multiple USC SharePoint lists:
+  - FAQs
+  - Training Videos (Cognos & Tableau)
+  - Reports & Dashboards
+  - Glossary Terms
+  - Featured Resources
+- **Smart Scoring**: Uses similarity algorithms and intent-based boosting for better relevance
+- **Real-time Suggestions**: Provides up to 8 contextual suggestions as users type
 
-- topic 1
-- topic 2
-- topic 3
+### Supported Query Types
+- **Training Queries**: "how to create reports", "training videos", "tutorial"
+- **Glossary Queries**: "what is tableau", "define cognos", "meaning of vpn"
+- **Report Queries**: "reports", "dashboard", "power automate"
+- **General Queries**: Any search term with intelligent fallback
 
-> Notice that better pictures and documentation will increase the sample usage and the value you are providing for others. Thanks for your submissions advance.
+## Configuration
 
-> Share your web part with others through Microsoft 365 Patterns and Practices program to get visibility and exposure. More details on the community, open-source projects and other activities from http://aka.ms/m365pnp.
+The extension is configured to work with USC's specific SharePoint lists. Key configuration points:
+
+- **Sources**: Defined in `SiteDocsSuggestionsProvider.ts` - modify the `SOURCES` array to add/remove lists
+- **Synonyms**: Expandable synonym dictionary for better matching
+- **Scoring**: Adjustable similarity scoring and intent-based boosting
 
 ## References
 
 - [Getting started with SharePoint Framework](https://docs.microsoft.com/en-us/sharepoint/dev/spfx/set-up-your-developer-tenant)
-- [Building for Microsoft teams](https://docs.microsoft.com/en-us/sharepoint/dev/spfx/build-for-teams-overview)
-- [Use Microsoft Graph in your solution](https://docs.microsoft.com/en-us/sharepoint/dev/spfx/web-parts/get-started/using-microsoft-graph-apis)
-- [Publish SharePoint Framework applications to the Marketplace](https://docs.microsoft.com/en-us/sharepoint/dev/spfx/publish-to-marketplace-overview)
-- [Microsoft 365 Patterns and Practices](https://aka.ms/m365pnp) - Guidance, tooling, samples and open-source controls for your Microsoft 365 development
+- [PnP Modern Search Documentation](https://microsoft-search.github.io/pnp-modern-search/)
+- [PnP Modern Search Extensibility](https://microsoft-search.github.io/pnp-modern-search/extensibility/)
+- [Microsoft 365 Patterns and Practices](https://aka.ms/m365pnp)
