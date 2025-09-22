@@ -1,407 +1,934 @@
-/* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/no-explicit-any, guard-for-in */
+// /* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/no-explicit-any, guard-for-in */
 
-import {
-  BaseSuggestionProvider,
-  ISuggestion,
-} from "@pnp/modern-search-extensibility";
-import { SPHttpClient } from "@microsoft/sp-http";
+// import {
+//   BaseSuggestionProvider,
+//   ISuggestion,
+// } from "@pnp/modern-search-extensibility";
+// import { SPHttpClient } from "@microsoft/sp-http";
+// interface DataSource {
+//   name: string;
+//   path: string;
+//   urlField: string | null;
+//   textFields: string[];
+//   priority: "critical" | "high" | "medium" | "low";
+//   intentWeights: {
+//     task: number;
+//     training: number;
+//     glossary: number;
+//     reports: number;
+//     general: number;
+//   };
+//   toolRelevance: {
+//     tableau: number;
+//     cognos: number;
+//     general: number;
+//   };
+// }
 
-// ------------------ USC SCOPE (your lists/libraries) ------------------
-const SOURCES = [
-  // FAQs
-  {
-    name: "FAQs",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/FAQs",
-    urlField: "Link", // opens this when present
-    textFields: ["Question", "Answer"], // used for NLP scoring
-  },
-  // Training (custom list with links to videos)
-  {
-    name: "Training",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Training",
-    urlField: "ClipLink",
-    textFields: ["Description", "Topics"],
-  },
-  // Cognos Training Videos (playlist-like list; no single default URL)
-  {
-    name: "Cognos Training Videos",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Cognos%20Training%20Videos",
-    urlField: null, // fall back to Path if no dedicated link field
-    textFields: [], // add if you later create a Description column
-  },
-  // Featured Resources (list with per-item links)
-  {
-    name: "Featured Resources",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Playlist%20Test",
-    urlField: null, // if you have a link column, set it here
-    textFields: [],
-  },
-  // Glossary Terms
-  {
-    name: "Glossary Terms",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Glossary%20Terms",
-    urlField: "Link", // if no Link, set null to open item
-    textFields: ["Definition"],
-  },
-  // Reports / Dashboards (Power Automate list)
-  {
-    name: "Reports",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Reports_Power_Automate",
-    urlField: null, // if you add a ReportLink column, set it here
-    textFields: ["ProjectName", "Name"], // common columns you showed
-  },
-  // Tableau Training Videos (second playlist list)
-  {
-    name: "Tableau Training Videos",
-    path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Business%20Intelligence%20Training%20Videos",
-    urlField: null,
-    textFields: [],
-  },
-];
+// const ENHANCED_SOURCES: DataSource[] = [
+//   {
+//     name: "FAQs",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/FAQs",
+//     urlField: "Link",
+//     textFields: ["Question", "Answer"],
+//     priority: "critical",
+//     intentWeights: {
+//       task: 1.0,
+//       training: 0.3,
+//       glossary: 0.4,
+//       reports: 0.2,
+//       general: 0.6,
+//     },
+//     toolRelevance: { tableau: 0.7, cognos: 0.7, general: 1.0 },
+//   },
+//   {
+//     name: "Training",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Training",
+//     urlField: "ClipLink",
+//     textFields: ["Description", "Topics", "Tool"],
+//     priority: "critical",
+//     intentWeights: {
+//       task: 0.4,
+//       training: 1.0,
+//       glossary: 0.2,
+//       reports: 0.3,
+//       general: 0.5,
+//     },
+//     toolRelevance: { tableau: 0.9, cognos: 0.9, general: 0.8 },
+//   },
+//   {
+//     name: "Glossary Terms",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Glossary%20Terms",
+//     urlField: "Link",
+//     textFields: ["Definition"],
+//     priority: "critical",
+//     intentWeights: {
+//       task: 0.2,
+//       training: 0.1,
+//       glossary: 1.0,
+//       reports: 0.3,
+//       general: 0.4,
+//     },
+//     toolRelevance: { tableau: 0.3, cognos: 0.3, general: 0.9 },
+//   },
+//   {
+//     name: "Cognos Training Videos",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Cognos%20Training%20Videos",
+//     urlField: null,
+//     textFields: ["Title"],
+//     priority: "high",
+//     intentWeights: {
+//       task: 0.3,
+//       training: 0.9,
+//       glossary: 0.1,
+//       reports: 0.2,
+//       general: 0.3,
+//     },
+//     toolRelevance: { tableau: 0.1, cognos: 1.0, general: 0.2 },
+//   },
+//   {
+//     name: "Tableau Training Videos",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Business%20Intelligence%20Training%20Videos",
+//     urlField: null,
+//     textFields: ["Title"],
+//     priority: "high",
+//     intentWeights: {
+//       task: 0.3,
+//       training: 0.9,
+//       glossary: 0.1,
+//       reports: 0.2,
+//       general: 0.3,
+//     },
+//     toolRelevance: { tableau: 1.0, cognos: 0.1, general: 0.2 },
+//   },
+//   {
+//     name: "Featured Resources",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Playlist%20Test",
+//     urlField: null,
+//     textFields: ["Title"],
+//     priority: "medium",
+//     intentWeights: {
+//       task: 0.2,
+//       training: 0.4,
+//       glossary: 0.1,
+//       reports: 0.3,
+//       general: 0.5,
+//     },
+//     toolRelevance: { tableau: 0.5, cognos: 0.5, general: 0.7 },
+//   },
+//   {
+//     name: "Reports",
+//     path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Reports_Power_Automate",
+//     urlField: null,
+//     textFields: ["ProjectName", "Name"],
+//     priority: "high",
+//     intentWeights: {
+//       task: 0.3,
+//       training: 0.2,
+//       glossary: 0.1,
+//       reports: 1.0,
+//       general: 0.4,
+//     },
+//     toolRelevance: { tableau: 0.6, cognos: 0.8, general: 0.6 },
+//   },
+// ];
 
-const ROW_LIMIT = 8; // shown in dropdown
-const CANDIDATES = 24; // initial pool for re-ranking
-const STOPWORDS =
-  "a an and are as at be by do for from how i in is it my of on or our that the their these this to what where who with you your can".split(
-    " "
-  );
+// // ------------------ ADVANCED NLP CONFIGURATION ------------------
+// const CONFIG = {
+//   MAX_SUGGESTIONS: 8,
+//   SEARCH_CANDIDATES: 30,
+//   MIN_SCORE_THRESHOLD: 25,
+//   SIMILARITY_WEIGHTS: {
+//     title: 1.0,
+//     content: 0.6,
+//     metadata: 0.4,
+//   },
+// };
 
-// ------------------ NLP helpers ------------------
-function norm(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s"]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-function esc(s: string): string {
-  return s.replace(/['"]/g, "");
-}
+// // ------------------ COMPREHENSIVE STOPWORDS ------------------
+// const STOPWORDS = new Set([
+//   "a",
+//   "an",
+//   "and",
+//   "are",
+//   "as",
+//   "at",
+//   "be",
+//   "by",
+//   "do",
+//   "for",
+//   "from",
+//   "how",
+//   "i",
+//   "in",
+//   "is",
+//   "it",
+//   "my",
+//   "of",
+//   "on",
+//   "or",
+//   "our",
+//   "that",
+//   "the",
+//   "their",
+//   "these",
+//   "this",
+//   "to",
+//   "what",
+//   "where",
+//   "who",
+//   "with",
+//   "you",
+//   "your",
+//   "can",
+//   "will",
+//   "would",
+//   "could",
+//   "should",
+//   "may",
+//   "might",
+//   "must",
+//   "shall",
+// ]);
 
-function parseQuery(raw: string): {
-  phrases: string[];
-  terms: string[];
-  intent: "task" | "training" | "glossary" | "reports" | "general";
-} {
-  const q = norm(raw);
-  // quoted phrases
-  const phrases: string[] = [];
-  const rx = /"([^"]+)"/g;
-  let m: RegExpExecArray | null;
-  while ((m = rx.exec(q)) !== null) phrases.push(m[1]);
-  // remaining tokens minus stopwords/very short
-  const tokens = q
-    .replace(/"[^"]+"/g, " ")
-    .split(" ")
-    .filter(Boolean);
-  const terms: string[] = [];
-  for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (STOPWORDS.indexOf(t) >= 0) continue;
-    if (t.length <= 2) continue;
-    terms.push(t);
-  }
-  // intents
-  let intent: "task" | "training" | "glossary" | "reports" | "general" =
-    "general";
-  //   if (q.startsWith('how to') || q.startsWith('how do i') || q.indexOf('where can i')>=0) intent = 'task';
-  //   if (q.startsWith('what is') || q.startsWith('define') || q.indexOf('meaning of')>=0)    intent = 'glossary';
-  if (
-    q.indexOf("how to") === 0 ||
-    q.indexOf("how do i") === 0 ||
-    q.indexOf("where can i") >= 0
-  )
-    intent = "task";
-  if (
-    q.indexOf("what is") === 0 ||
-    q.indexOf("define") === 0 ||
-    q.indexOf("meaning of") >= 0
-  )
-    intent = "glossary";
-  if (
-    q.indexOf("video") >= 0 ||
-    q.indexOf("training") >= 0 ||
-    q.indexOf("tutorial") >= 0 ||
-    q.indexOf("watch") >= 0
-  )
-    intent = "training";
-  if (
-    q.indexOf("report") >= 0 ||
-    q.indexOf("dashboard") >= 0 ||
-    q.indexOf("power automate") >= 0
-  )
-    intent = "reports";
-  return { phrases, terms, intent };
-}
+// // ------------------ ADVANCED SYNONYM EXPANSION ------------------
+// const SYNONYM_MAP = new Map<string, string[]>([
+//   // Training & Learning
+//   [
+//     "how to",
+//     ["guide", "steps", "tutorial", "learn", "training", "instruction", "help"],
+//   ],
+//   [
+//     "learn",
+//     ["training", "tutorial", "guide", "instruction", "education", "study"],
+//   ],
+//   [
+//     "training",
+//     ["tutorial", "video", "instruction", "learning", "course", "workshop"],
+//   ],
+//   ["tutorial", ["guide", "training", "instruction", "lesson", "walkthrough"]],
 
-// synonyms/aliases typical for your site
-const SYN: { [k: string]: string[] } = {
-  "how to": ["guide", "steps", "tutorial"],
-  tableau: ["bi", "analytics"],
-  cognos: ["ibm cognos", "report", "reports"],
-  vpn: ["virtual private network"],
-  pto: ["time off", "vacation", "leave"],
-  report: ["dashboard", "analysis", "summary"],
-  reports: ["dashboards", "analyses", "summaries"],
-  "power automate": ["powerautomate", "flow"],
-};
+//   // Tools & Platforms
+//   [
+//     "tableau",
+//     ["bi", "analytics", "data visualization", "dashboard", "charts", "reports"],
+//   ],
+//   [
+//     "cognos",
+//     [
+//       "ibm cognos",
+//       "report",
+//       "reports",
+//       "analytics",
+//       "bi",
+//       "business intelligence",
+//     ],
+//   ],
+//   ["salesforce", ["crm", "customer relationship management", "database"]],
 
-function expandTerms(terms: string[], raw: string): string[] {
-  const set: { [k: string]: boolean } = {};
-  function add(s: string) {
-    const t = norm(s);
-    if (t) set[t] = true;
-  }
-  for (let i = 0; i < terms.length; i++) add(terms[i]);
-  const words = norm(raw).split(" ").filter(Boolean);
-  for (let i = 0; i + 1 < words.length; i++) {
-    const phr = words[i] + " " + words[i + 1];
-    const syns = SYN[phr];
-    if (syns) for (let j = 0; j < syns.length; j++) add(syns[j]);
-  }
-  for (let i = 0; i < words.length; i++) {
-    const syns = SYN[words[i]];
-    if (syns) for (let j = 0; j < syns.length; j++) add(syns[j]);
-  }
-  const out: string[] = [];
-  for (const k in set) out.push(k);
-  return out;
-}
+//   // USC Advancement Specific
+//   [
+//     "advancement",
+//     ["fundraising", "development", "alumni relations", "donor relations"],
+//   ],
+//   ["prospect", ["donor", "constituent", "lead", "potential donor"]],
+//   [
+//     "solicitation",
+//     ["ask", "request", "proposal", "gift request", "fundraising ask"],
+//   ],
+//   ["constituent", ["donor", "alumnus", "alumni", "prospect", "supporter"]],
 
-// quick similarity: prefix > substring > bigram dice
-function similarity(a: string, b: string): number {
-  a = norm(a);
-  b = norm(b);
-  if (!a || !b) return 0;
-  if (a === b) return 1;
-  if (b.indexOf(a) === 0 || a.indexOf(b) === 0) return 0.9;
-  if (b.indexOf(a) >= 0 || a.indexOf(b) >= 0) return 0.7;
-  function bigrams(s: string) {
-    const v: string[] = [];
-    for (let i = 0; i < s.length - 1; i++) v.push(s.slice(i, i + 2));
-    return v;
-  }
-  const A = bigrams(a),
-    B = bigrams(b);
-  const SB: { [k: string]: boolean } = {};
-  for (let i = 0; i < B.length; i++) SB[B[i]] = true;
-  let inter = 0;
-  for (let i = 0; i < A.length; i++) if (SB[A[i]]) inter++;
-  return (2 * inter) / (A.length + B.length || 1);
-}
+//   // Technical Terms
+//   ["subscription", ["email", "notification", "alert", "update", "digest"]],
+//   ["collection", ["favorite", "bookmark", "group", "folder", "set"]],
+//   [
+//     "workset",
+//     ["donor list", "constituent list", "target list", "prospect list"],
+//   ],
+//   ["dashboard", ["report", "analytics", "visualization", "chart", "graph"]],
 
-// ------------------ KQL builders ------------------
-function buildScopeKql(listPaths: string[], siteUrl: string): string {
-  const items: string[] = [];
-  for (let i = 0; i < listPaths.length; i++)
-    items.push(`Path:"${listPaths[i]}"`);
-  const docScope = `(IsDocument:1 AND Path:"${siteUrl}")`;
-  const listScope = items.length ? `(${items.join(" OR ")})` : "";
-  return listScope ? `(${docScope} OR ${listScope})` : docScope;
-}
+//   // Common Abbreviations (USC specific)
+//   [
+//     "prm",
+//     ["primary relationship manager", "relationship manager", "fundraiser"],
+//   ],
+//   ["srm", ["secondary relationship manager", "assistant fundraiser"]],
+//   ["mgo", ["major gift officer", "major gifts", "high value fundraising"]],
+//   ["pgo", ["principal gift officer", "principal gifts", "major fundraising"]],
+//   [
+//     "tgo",
+//     ["transformational gift officer", "transformational gifts", "mega gifts"],
+//   ],
+//   ["cfr", ["corporate foundation relations", "corporate fundraising"]],
+//   ["lagm", ["leadership annual gift manager", "annual giving"]],
 
-function buildTextKql(
-  raw: string,
-  expanded: string[],
-  phrases: string[],
-  intent: string
-): string {
-  const ors: string[] = [];
-  for (let i = 0; i < expanded.length; i++) {
-    const t = esc(expanded[i]);
-    ors.push(`Title:${t}*`, `FileName:${t}*`, `${t}`); // include general content
-  }
-  const boosts: string[] = [`XRANK(cb=260) Title:"${esc(raw)}"`];
-  for (let i = 0; i < phrases.length; i++)
-    boosts.push(`XRANK(cb=220) "${esc(phrases[i])}"`);
+//   // Query Intent Patterns
+//   ["create", ["make", "build", "generate", "produce", "develop"]],
+//   ["find", ["search", "locate", "discover", "identify"]],
+//   ["access", ["login", "connect", "open", "enter"]],
+//   ["share", ["send", "distribute", "forward", "collaborate"]],
+//   ["manage", ["organize", "handle", "control", "administer"]],
+//   ["schedule", ["plan", "arrange", "book", "set up"]],
+//   ["download", ["save", "export", "get", "retrieve"]],
+//   ["filter", ["sort", "organize", "categorize", "narrow down"]],
+// ]);
 
-  // intent-driven scope boosts
-  if (intent === "task" || intent === "training") {
-    const fav: string[] = [];
-    for (let i = 0; i < SOURCES.length; i++)
-      if (
-        SOURCES[i].name === "FAQs" ||
-        SOURCES[i].name === "Training" ||
-        SOURCES[i].name.indexOf("Video") >= 0
-      )
-        fav.push(`Path:"${SOURCES[i].path}"`);
-    if (fav.length) boosts.push(`XRANK(cb=160) (${fav.join(" OR ")})`);
-  }
-  if (intent === "glossary") {
-    for (let i = 0; i < SOURCES.length; i++)
-      if (SOURCES[i].name === "Glossary Terms")
-        boosts.push(`XRANK(cb=180) Path:"${SOURCES[i].path}"`);
-  }
-  if (intent === "reports") {
-    for (let i = 0; i < SOURCES.length; i++)
-      if (SOURCES[i].name === "Reports")
-        boosts.push(`XRANK(cb=180) Path:"${SOURCES[i].path}"`);
-  }
+// // ------------------ INTENT RECOGNITION PATTERNS ------------------
+// interface IntentPattern {
+//   pattern: RegExp;
+//   intent: "task" | "training" | "glossary" | "reports" | "general";
+//   weight: number;
+// }
 
-  return `(${ors.join(" OR ")}) ${boosts.join(" ")}`;
-}
+// const INTENT_PATTERNS: IntentPattern[] = [
+//   // Task/How-to patterns
+//   {
+//     pattern: /^(how\s+(to|do\s+i|can\s+i|should\s+i))/i,
+//     intent: "task",
+//     weight: 1.0,
+//   },
+//   {
+//     pattern: /^(where\s+can\s+i|where\s+do\s+i)/i,
+//     intent: "task",
+//     weight: 1.0,
+//   },
+//   {
+//     pattern: /^(what\s+should\s+i|what\s+can\s+i)/i,
+//     intent: "task",
+//     weight: 1.0,
+//   },
+//   { pattern: /^(can\s+i|am\s+i\s+able)/i, intent: "task", weight: 0.9 },
+//   { pattern: /^(why\s+is|why\s+does|why\s+do)/i, intent: "task", weight: 0.8 },
+//   {
+//     pattern: /^(when\s+should|when\s+can|when\s+do)/i,
+//     intent: "task",
+//     weight: 0.8,
+//   },
 
-// read one or more fields for an item (handles hyperlink objects)
-async function readItemFields(
-  sp: SPHttpClient,
-  webUrl: string,
-  listId: string,
-  itemId: number,
-  fields: string[]
-): Promise<{ [k: string]: any }> {
-  if (!fields || !fields.length) return {};
-  const select = ["Id", "Title"].concat(fields).join(",");
-  const resp = await sp.get(
-    `${webUrl}/_api/web/lists(guid'${listId}')/items(${itemId})?$select=${select}`,
-    SPHttpClient.configurations.v1
-  );
-  if (!resp.ok) return {};
-  const j: any = await resp.json();
-  const out: { [k: string]: any } = {};
-  for (let i = 0; i < fields.length; i++) {
-    const f = fields[i];
-    const v: any = j[f];
-    out[f] = v && typeof v === "object" && v.Url ? v.Url : v || "";
-  }
-  return out;
-}
+//   // Definition patterns
+//   { pattern: /^(what\s+is|what\s+are)/i, intent: "glossary", weight: 1.0 },
+//   { pattern: /^(define|definition\s+of)/i, intent: "glossary", weight: 1.0 },
+//   { pattern: /^(explain|explanation\s+of)/i, intent: "glossary", weight: 0.9 },
+//   {
+//     pattern: /^(meaning\s+of|what\s+does.*mean)/i,
+//     intent: "glossary",
+//     weight: 0.9,
+//   },
+//   {
+//     pattern: /^(difference\s+between|compare)/i,
+//     intent: "glossary",
+//     weight: 0.8,
+//   },
 
-export class SiteDocsSuggestionsProvider extends BaseSuggestionProvider<{}> {
-  public async getSuggestions(term: string): Promise<ISuggestion[]> {
-    const raw = term ? term.trim() : "";
-    if (!raw) return [];
+//   // Training patterns
+//   { pattern: /(learn|learning|study)/i, intent: "training", weight: 0.9 },
+//   {
+//     pattern: /(tutorial|training|video|instruction)/i,
+//     intent: "training",
+//     weight: 1.0,
+//   },
+//   {
+//     pattern: /(guide|walkthrough|step\s+by\s+step)/i,
+//     intent: "training",
+//     weight: 0.9,
+//   },
+//   { pattern: /(teach|show\s+me|help\s+me)/i, intent: "training", weight: 0.8 },
 
-    const webUrl = this.context.pageContext.web.absoluteUrl;
+//   // Reports/Data patterns
+//   {
+//     pattern: /(report|dashboard|analytics|data)/i,
+//     intent: "reports",
+//     weight: 0.8,
+//   },
+//   {
+//     pattern: /(generate|create.*report|build.*dashboard)/i,
+//     intent: "reports",
+//     weight: 0.9,
+//   },
+//   {
+//     pattern: /(workset|constituent\s+list|donor\s+list)/i,
+//     intent: "reports",
+//     weight: 1.0,
+//   },
+//   { pattern: /(export|download.*data)/i, intent: "reports", weight: 0.7 },
+// ];
 
-    // 1) parse + expand from full sentences
-    const parsed = parseQuery(raw);
-    const expanded = expandTerms(parsed.terms, raw);
+// // ------------------ ADVANCED TEXT PROCESSING ------------------
+// class AdvancedTextProcessor {
+//   static normalize(text: string): string {
+//     return text
+//       .toLowerCase()
+//       .replace(/[^\w\s"]/g, " ")
+//       .replace(/\s+/g, " ")
+//       .trim();
+//   }
 
-    // 2) fetch a candidate pool (fast, security-trimmed)
-    const scopeKql = buildScopeKql(
-      SOURCES.map((s) => s.path),
-      webUrl
-    );
-    const textKql = buildTextKql(raw, expanded, parsed.phrases, parsed.intent);
-    const kql = `${scopeKql} AND ${textKql}`;
+//   static extractPhrases(text: string): string[] {
+//     const phrases: string[] = [];
+//     const quotedMatches = text.match(/"([^"]+)"/g);
+//     if (quotedMatches) {
+//       phrases.push(...quotedMatches.map((match) => match.replace(/"/g, "")));
+//     }
+//     return phrases;
+//   }
 
-    const url =
-      `${webUrl}/_api/search/query?querytext='${encodeURIComponent(kql)}'` +
-      `&rowlimit=${CANDIDATES}` +
-      `&selectproperties='Title,Path,FileType,ListId,ListItemId,HitHighlightedSummary,LastModifiedTime'` +
-      `&trimduplicates=true`;
+//   static extractTerms(text: string): string[] {
+//     const normalized = this.normalize(text);
+//     const words = normalized.split(" ");
+//     return words
+//       .filter((word) => word.length > 2 && !STOPWORDS.has(word))
+//       .filter((word, index, array) => array.indexOf(word) === index); // Remove duplicates
+//   }
 
-    const resp = await this.context.spHttpClient.get(
-      url,
-      SPHttpClient.configurations.v1
-    );
-    const data: any = await resp.json();
-    const rows: any[] =
-      (data &&
-        data.PrimaryQueryResult &&
-        data.PrimaryQueryResult.RelevantResults &&
-        data.PrimaryQueryResult.RelevantResults.Table &&
-        data.PrimaryQueryResult.RelevantResults.Table.Rows) ||
-      [];
+//   static expandTerms(terms: string[]): string[] {
+//     const expanded: string[] = [];
 
-    // 3) enrich + compute closeness
-    const scored: Array<{ score: number; sug: ISuggestion }> = [];
+//     terms.forEach((term) => {
+//       if (expanded.indexOf(term) === -1) {
+//         expanded.push(term);
+//       }
 
-    for (let r = 0; r < rows.length; r++) {
-      const row = rows[r];
-      const cellsArr: any[] = row.Cells || [];
-      const cells: { [k: string]: any } = {};
-      for (let i = 0; i < cellsArr.length; i++)
-        cells[cellsArr[i].Key] = cellsArr[i].Value;
+//       // Add synonyms
+//       const synonyms = SYNONYM_MAP.get(term);
+//       if (synonyms) {
+//         synonyms.forEach((synonym) => {
+//           if (expanded.indexOf(synonym) === -1) {
+//             expanded.push(synonym);
+//           }
+//           // Add words from multi-word synonyms
+//           synonym.split(" ").forEach((word) => {
+//             if (word.length > 2 && expanded.indexOf(word) === -1) {
+//               expanded.push(word);
+//             }
+//           });
+//         });
+//       }
 
-      const title = cells.Title || cells.Path;
-      const path = String(cells.Path || "");
-      const listId = String(cells.ListId || "");
-      const itemId = Number(cells.ListItemId || 0);
-      const summary = String(cells.HitHighlightedSummary || "");
+//       // Add related terms for compound words
+//       if (term.indexOf("_") !== -1 || term.indexOf("-") !== -1) {
+//         const parts = term.split(/[_-]/);
+//         parts.forEach((part) => {
+//           if (part.length > 2 && expanded.indexOf(part) === -1) {
+//             expanded.push(part);
+//           }
+//         });
+//       }
+//     });
 
-      // find which source
-      let src: any = null;
-      for (let i = 0; i < SOURCES.length; i++)
-        if (path.indexOf(SOURCES[i].path) === 0) {
-          src = SOURCES[i];
-          break;
-        }
+//     return expanded;
+//   }
 
-      // get destination URL + descriptive fields
-      let finalUrl: string = path;
-      let textBlob = String(title) + " " + summary;
+//   static detectIntent(query: string): {
+//     intent: "task" | "training" | "glossary" | "reports" | "general";
+//     confidence: number;
+//   } {
+//     const normalizedQuery = this.normalize(query);
+//     let bestMatch: {
+//       intent: "task" | "training" | "glossary" | "reports" | "general";
+//       confidence: number;
+//     } = { intent: "general", confidence: 0 };
 
-      if (src) {
-        // destination link (Link/ClipLink/etc.)
-        if (src.urlField) {
-          const linkObj = await readItemFields(
-            this.context.spHttpClient,
-            webUrl,
-            listId,
-            itemId,
-            [src.urlField]
-          );
-          if (linkObj[src.urlField]) finalUrl = String(linkObj[src.urlField]);
-        }
-        // extra text for NLP
-        if (src.textFields && src.textFields.length) {
-          const extra = await readItemFields(
-            this.context.spHttpClient,
-            webUrl,
-            listId,
-            itemId,
-            src.textFields
-          );
-          for (let i = 0; i < src.textFields.length; i++) {
-            const f = src.textFields[i];
-            if (extra[f]) textBlob += " " + String(extra[f]);
-          }
-        }
-      }
+//     INTENT_PATTERNS.forEach((pattern) => {
+//       if (pattern.pattern.test(normalizedQuery)) {
+//         if (pattern.weight > bestMatch.confidence) {
+//           bestMatch = { intent: pattern.intent, confidence: pattern.weight };
+//         }
+//       }
+//     });
 
-      // similarity score (title heavier than body)
-      let s =
-        similarity(raw, String(title)) * 100 + similarity(raw, textBlob) * 50;
+//     return bestMatch;
+//   }
 
-      // intent nudges
-      if (
-        (parsed.intent === "task" || parsed.intent === "training") &&
-        src &&
-        (src.name === "FAQs" ||
-          src.name === "Training" ||
-          src.name.indexOf("Video") >= 0)
-      )
-        s += 12;
-      if (parsed.intent === "glossary" && src && src.name === "Glossary Terms")
-        s += 14;
-      if (parsed.intent === "reports" && src && src.name === "Reports") s += 14;
+//   static calculateSimilarity(text1: string, text2: string): number {
+//     const words1 = this.extractTerms(text1);
+//     const words2 = this.extractTerms(text2);
 
-      // tool keyword nudges (Tableau/Cognos)
-      const qn = norm(raw);
-      if (
-        qn.indexOf("tableau") >= 0 &&
-        String(title).toLowerCase().indexOf("tableau") >= 0
-      )
-        s += 6;
-      if (
-        qn.indexOf("cognos") >= 0 &&
-        String(title).toLowerCase().indexOf("cognos") >= 0
-      )
-        s += 6;
+//     if (words1.length === 0 || words2.length === 0) return 0;
 
-      scored.push({
-        score: s,
-        sug: {
-          displayText: src ? `[${src.name}] ${title}` : title,
-          value: String(title), // what gets inserted into the box
-          payload: { url: finalUrl }, // you can use this to navigate on select if desired
-        } as ISuggestion,
-      });
-    }
+//     // Exact match
+//     if (text1.toLowerCase() === text2.toLowerCase()) return 1.0;
 
-    // 4) return the closest N
-    scored.sort((a, b) => b.score - a.score);
-    return scored.slice(0, ROW_LIMIT).map((x) => x.sug);
-  }
-}
+//     // Prefix match
+//     if (
+//       text2.toLowerCase().indexOf(text1.toLowerCase()) === 0 ||
+//       text1.toLowerCase().indexOf(text2.toLowerCase()) === 0
+//     ) {
+//       return 0.9;
+//     }
+
+//     // Word overlap
+//     const set1: string[] = [];
+//     const set2: string[] = [];
+//     words1.forEach((word) => {
+//       if (set1.indexOf(word) === -1) set1.push(word);
+//     });
+//     words2.forEach((word) => {
+//       if (set2.indexOf(word) === -1) set2.push(word);
+//     });
+
+//     const intersection: string[] = [];
+//     set1.forEach((word) => {
+//       if (set2.indexOf(word) !== -1 && intersection.indexOf(word) === -1)
+//         intersection.push(word);
+//     });
+
+//     const union: string[] = [];
+//     set1.forEach((word) => {
+//       if (union.indexOf(word) === -1) union.push(word);
+//     });
+//     set2.forEach((word) => {
+//       if (union.indexOf(word) === -1) union.push(word);
+//     });
+
+//     const jaccardSimilarity = intersection.length / union.length;
+
+//     // Boost for word order similarity
+//     let orderBonus = 0;
+//     const minLength = Math.min(words1.length, words2.length);
+//     for (let i = 0; i < minLength; i++) {
+//       if (words1[i] === words2[i]) orderBonus += 0.1;
+//     }
+
+//     return Math.min(1.0, jaccardSimilarity + orderBonus / minLength);
+//   }
+// }
+
+// // ------------------ ENHANCED SEARCH STRATEGIES ------------------
+// class SearchStrategies {
+//   static async executeSearch(
+//     spHttpClient: SPHttpClient,
+//     webUrl: string,
+//     query: string,
+//     expandedTerms: string[]
+//   ): Promise<any[]> {
+//     const strategies = [
+//       this.strategy1_EnhancedKQL,
+//       this.strategy2_SimpleSearch,
+//       this.strategy3_DirectListAccess,
+//     ];
+
+//     for (const strategy of strategies) {
+//       try {
+//         const results = await strategy.call(
+//           this,
+//           spHttpClient,
+//           webUrl,
+//           query,
+//           expandedTerms
+//         );
+//         if (results.length > 0) {
+//           return results;
+//         }
+//       } catch (error) {
+//         // Continue to next strategy
+//         continue;
+//       }
+//     }
+
+//     return [];
+//   }
+
+//   private static async strategy1_EnhancedKQL(
+//     spHttpClient: SPHttpClient,
+//     webUrl: string,
+//     query: string,
+//     expandedTerms: string[]
+//   ): Promise<any[]> {
+//     // Build sophisticated KQL query
+//     const siteScope = `Path:"${webUrl}"`;
+//     const termQueries = expandedTerms.map(
+//       (term) => `(Title:"${term}"* OR FileName:"${term}"* OR "${term}")`
+//     );
+//     const kql = `${siteScope} AND (${termQueries.join(" OR ")})`;
+
+//     const url =
+//       `${webUrl}/_api/search/query?querytext='${encodeURIComponent(kql)}'` +
+//       `&rowlimit=${CONFIG.SEARCH_CANDIDATES}` +
+//       `&selectproperties='Title,Path,FileType,ListId,ListItemId,HitHighlightedSummary,LastModifiedTime'` +
+//       `&trimduplicates=true`;
+
+//     const resp = await spHttpClient.get(url, SPHttpClient.configurations.v1);
+//     if (!resp.ok) return [];
+
+//     const data = await resp.json();
+//     return data?.PrimaryQueryResult?.RelevantResults?.Table?.Rows || [];
+//   }
+
+//   private static async strategy2_SimpleSearch(
+//     spHttpClient: SPHttpClient,
+//     webUrl: string,
+//     query: string,
+//     expandedTerms: string[]
+//   ): Promise<any[]> {
+//     const simpleKql = `Path:"${webUrl}" AND "${query}"`;
+//     const url =
+//       `${webUrl}/_api/search/query?querytext='${encodeURIComponent(
+//         simpleKql
+//       )}'` +
+//       `&rowlimit=${CONFIG.SEARCH_CANDIDATES}` +
+//       `&selectproperties='Title,Path,FileType,ListId,ListItemId,HitHighlightedSummary'` +
+//       `&trimduplicates=true`;
+
+//     const resp = await spHttpClient.get(url, SPHttpClient.configurations.v1);
+//     if (!resp.ok) return [];
+
+//     const data = await resp.json();
+//     return data?.PrimaryQueryResult?.RelevantResults?.Table?.Rows || [];
+//   }
+
+//   private static async strategy3_DirectListAccess(
+//     spHttpClient: SPHttpClient,
+//     webUrl: string,
+//     query: string,
+//     expandedTerms: string[]
+//   ): Promise<any[]> {
+//     let results: any[] = [];
+//     const normalizedQuery = AdvancedTextProcessor.normalize(query);
+
+//     // Direct access to specific lists based on query content
+//     if (normalizedQuery.indexOf("cognos") !== -1) {
+//       const cognosResults = await this.queryListDirect(
+//         spHttpClient,
+//         webUrl,
+//         "Cognos Training Videos"
+//       );
+//       results = results.concat(cognosResults);
+//     }
+
+//     if (normalizedQuery.indexOf("tableau") !== -1) {
+//       const tableauResults = await this.queryListDirect(
+//         spHttpClient,
+//         webUrl,
+//         "Business Intelligence Training Videos"
+//       );
+//       results = results.concat(tableauResults);
+//     }
+
+//     return results;
+//   }
+
+//   private static async queryListDirect(
+//     spHttpClient: SPHttpClient,
+//     webUrl: string,
+//     listTitle: string
+//   ): Promise<any[]> {
+//     const listUrl = `${webUrl}/_api/web/lists/GetByTitle('${listTitle}')/items?$top=10&$select=Title,Id`;
+
+//     try {
+//       const resp = await spHttpClient.get(
+//         listUrl,
+//         SPHttpClient.configurations.v1
+//       );
+//       if (!resp.ok) return [];
+
+//       const data = await resp.json();
+//       const items = data.value || [];
+
+//       return items.map((item: any) => ({
+//         Cells: [
+//           { Key: "Title", Value: item.Title },
+//           {
+//             Key: "Path",
+//             Value: `${webUrl}/Lists/${encodeURIComponent(
+//               listTitle
+//             )}/DispForm.aspx?ID=${item.Id}`,
+//           },
+//           { Key: "ListId", Value: "direct-list-id" },
+//           { Key: "ListItemId", Value: item.Id },
+//           { Key: "HitHighlightedSummary", Value: "" },
+//         ],
+//       }));
+//     } catch (error) {
+//       return [];
+//     }
+//   }
+// }
+
+// // ------------------ ADVANCED SCORING ENGINE ------------------
+// class ScoringEngine {
+//   static calculateScore(
+//     query: string,
+//     title: string,
+//     content: string,
+//     source: DataSource,
+//     intent: { intent: string; confidence: number },
+//     metadata: any = {}
+//   ): number {
+//     let score = 0;
+
+//     // Base similarity scores
+//     const titleSimilarity = AdvancedTextProcessor.calculateSimilarity(
+//       query,
+//       title
+//     );
+//     const contentSimilarity = AdvancedTextProcessor.calculateSimilarity(
+//       query,
+//       content
+//     );
+
+//     score += titleSimilarity * CONFIG.SIMILARITY_WEIGHTS.title * 100;
+//     score += contentSimilarity * CONFIG.SIMILARITY_WEIGHTS.content * 100;
+
+//     // Priority-based scoring
+//     const priorityMultipliers = {
+//       critical: 1.5,
+//       high: 1.2,
+//       medium: 1.0,
+//       low: 0.8,
+//     };
+//     score *= priorityMultipliers[source.priority];
+
+//     // Intent-based scoring
+//     const intentWeight =
+//       source.intentWeights[
+//         intent.intent as keyof typeof source.intentWeights
+//       ] || 0.5;
+//     score *= 1 + intentWeight * intent.confidence;
+
+//     // Tool relevance scoring
+//     const toolRelevance = this.calculateToolRelevance(query, source);
+//     score *= 1 + toolRelevance * 0.3;
+
+//     // Content quality bonus
+//     const contentQuality = this.assessContentQuality(title, content);
+//     score *= 1 + contentQuality * 0.2;
+
+//     // Metadata bonuses
+//     if (metadata.priority) {
+//       score += metadata.priority * 10;
+//     }
+
+//     return Math.round(score);
+//   }
+
+//   private static calculateToolRelevance(
+//     query: string,
+//     source: DataSource
+//   ): number {
+//     const normalizedQuery = AdvancedTextProcessor.normalize(query);
+
+//     if (normalizedQuery.indexOf("tableau") !== -1) {
+//       return source.toolRelevance.tableau;
+//     } else if (normalizedQuery.indexOf("cognos") !== -1) {
+//       return source.toolRelevance.cognos;
+//     } else {
+//       return source.toolRelevance.general;
+//     }
+//   }
+
+//   private static assessContentQuality(title: string, content: string): number {
+//     let quality = 0;
+
+//     // Title quality
+//     if (title.length > 10 && title.length < 100) quality += 0.2;
+
+//     // Content richness
+//     if (content.length > 50) quality += 0.3;
+//     if (content.length > 200) quality += 0.2;
+
+//     // Structured content indicators
+//     if (content.indexOf(":") !== -1 || content.indexOf("-") !== -1)
+//       quality += 0.1;
+//     if (content.indexOf(".") !== -1 && content.split(".").length > 2)
+//       quality += 0.2;
+
+//     return Math.min(1.0, quality);
+//   }
+// }
+
+// // ------------------ MAIN ENHANCED SUGGESTION PROVIDER ------------------
+// export class EnhancedNlpSuggestionsProvider extends BaseSuggestionProvider<{}> {
+//   public async getSuggestions(term: string): Promise<ISuggestion[]> {
+//     try {
+//       if (!term?.trim()) return [];
+
+//       const webUrl = this.context.pageContext.web.absoluteUrl;
+//       const rawQuery = term.trim();
+
+//       // Advanced NLP processing
+//       const terms = AdvancedTextProcessor.extractTerms(rawQuery);
+//       const expandedTerms = AdvancedTextProcessor.expandTerms(terms);
+//       const intent = AdvancedTextProcessor.detectIntent(rawQuery);
+
+//       // Execute search strategies
+//       const searchResults = await SearchStrategies.executeSearch(
+//         this.context.spHttpClient,
+//         webUrl,
+//         rawQuery,
+//         expandedTerms
+//       );
+
+//       if (searchResults.length === 0) return [];
+
+//       // Process and score results
+//       const scoredResults: Array<{ score: number; suggestion: ISuggestion }> =
+//         [];
+
+//       for (const row of searchResults) {
+//         const result = await this.processSearchResult(row, webUrl);
+//         if (!result) continue;
+
+//         const { title, content, source, finalUrl } = result;
+
+//         // Calculate advanced score
+//         const score = ScoringEngine.calculateScore(
+//           rawQuery,
+//           title,
+//           content,
+//           source,
+//           intent,
+//           { priority: this.extractPriority(row) }
+//         );
+
+//         if (score >= CONFIG.MIN_SCORE_THRESHOLD) {
+//           scoredResults.push({
+//             score,
+//             suggestion: {
+//               displayText: `[${source.name}] ${title}`,
+//               payload: { url: finalUrl, source: source.name, score },
+//             } as ISuggestion,
+//           });
+//         }
+//       }
+
+//       // Sort by score and return top results
+//       scoredResults.sort((a, b) => b.score - a.score);
+
+//       return scoredResults
+//         .slice(0, CONFIG.MAX_SUGGESTIONS)
+//         .map((result) => result.suggestion);
+//     } catch (error) {
+//       // Graceful error handling
+//       return [];
+//     }
+//   }
+
+//   private async processSearchResult(
+//     row: any,
+//     webUrl: string
+//   ): Promise<{
+//     title: string;
+//     content: string;
+//     source: DataSource;
+//     finalUrl: string;
+//   } | null> {
+//     const cells = this.extractCells(row);
+//     if (!cells) return null;
+
+//     const title = cells.Title || cells.Path || "";
+//     const path = String(cells.Path || "");
+//     const listId = String(cells.ListId || "");
+//     const itemId = Number(cells.ListItemId || 0);
+//     const summary = String(cells.HitHighlightedSummary || "");
+
+//     // Find matching source
+//     let source: DataSource | undefined;
+//     for (let i = 0; i < ENHANCED_SOURCES.length; i++) {
+//       const s = ENHANCED_SOURCES[i];
+//       if (path.indexOf(s.path) !== -1) {
+//         source = s;
+//         break;
+//       }
+//     }
+//     if (!source) return null;
+
+//     // Build content and URL
+//     let content = `${title} ${summary}`;
+//     let finalUrl = path;
+
+//     // Enrich with additional fields
+//     if (source.textFields.length > 0) {
+//       try {
+//         const additionalFields = await this.readItemFields(
+//           webUrl,
+//           listId,
+//           itemId,
+//           source.textFields
+//         );
+
+//         source.textFields.forEach((field: string) => {
+//           if (additionalFields[field]) {
+//             content += ` ${additionalFields[field]}`;
+//           }
+//         });
+//       } catch (error) {
+//         // Continue without additional fields
+//       }
+//     }
+
+//     // Get final URL
+//     if (source.urlField) {
+//       try {
+//         const urlFields = await this.readItemFields(webUrl, listId, itemId, [
+//           source.urlField,
+//         ]);
+//         if (urlFields[source.urlField]) {
+//           finalUrl = String(urlFields[source.urlField]);
+//         }
+//       } catch (error) {
+//         // Use default path
+//       }
+//     }
+
+//     return { title, content, source, finalUrl };
+//   }
+
+//   private extractCells(row: any): { [key: string]: any } | null {
+//     if (!row.Cells || !Array.isArray(row.Cells)) return null;
+
+//     const cells: { [key: string]: any } = {};
+//     row.Cells.forEach((cell: any) => {
+//       if (cell.Key && cell.Value !== undefined) {
+//         cells[cell.Key] = cell.Value;
+//       }
+//     });
+
+//     return cells;
+//   }
+
+//   private async readItemFields(
+//     webUrl: string,
+//     listId: string,
+//     itemId: number,
+//     fields: string[]
+//   ): Promise<{ [key: string]: any }> {
+//     if (!fields.length) return {};
+
+//     const selectFields = ["Id", "Title", ...fields].join(",");
+//     const url = `${webUrl}/_api/web/lists(guid'${listId}')/items(${itemId})?$select=${selectFields}`;
+
+//     try {
+//       const resp = await this.context.spHttpClient.get(
+//         url,
+//         SPHttpClient.configurations.v1
+//       );
+//       if (!resp.ok) return {};
+
+//       const data = await resp.json();
+//       const result: { [key: string]: any } = {};
+
+//       fields.forEach((field) => {
+//         const value = data[field];
+//         result[field] = value?.Url || value || "";
+//       });
+
+//       return result;
+//     } catch (error) {
+//       return {};
+//     }
+//   }
+
+//   private extractPriority(row: any): number {
+//     // Extract priority from search result metadata if available
+//     const cells = this.extractCells(row);
+//     if (!cells) return 0;
+
+//     // Check for priority fields
+//     if (cells.Priority) return Number(cells.Priority) || 0;
+//     if (cells.TrainPriority) return Number(cells.TrainPriority) || 0;
+
+//     return 0;
+//   }
+// }
+
+// export { EnhancedNlpSuggestionsProvider as SiteDocsSuggestionsProvider };

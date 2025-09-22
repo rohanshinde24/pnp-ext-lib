@@ -1,4 +1,5 @@
 # pnp-ext-lib
+
 PnP Modern Search Extensibility Library for USC
 
 ## Summary
@@ -25,15 +26,15 @@ This SharePoint Framework extension library provides intelligent search suggesti
 
 ## Solution
 
-| Solution    | Author(s)                                               |
-| ----------- | ------------------------------------------------------- |
+| Solution    | Author(s)          |
+| ----------- | ------------------ |
 | pnp-ext-lib | Rohan Shinde (USC) |
 
 ## Version history
 
-| Version | Date             | Comments        |
-| ------- | ---------------- | --------------- |
-| 1.0     | January 2025     | Initial release with USC NLP Suggestions Provider |
+| Version | Date         | Comments                                          |
+| ------- | ------------ | ------------------------------------------------- |
+| 1.0     | January 2025 | Initial release with USC NLP Suggestions Provider |
 
 ## Disclaimer
 
@@ -58,6 +59,7 @@ This SharePoint Framework extension library provides intelligent search suggesti
 This extension provides intelligent search suggestions with the following capabilities:
 
 ### USC NLP Suggestions Provider
+
 - **Intent Recognition**: Understands user queries to determine if they're looking for training, glossary terms, reports, or general help
 - **Contextual Suggestions**: Provides relevant suggestions based on query intent
 - **Multi-Source Search**: Searches across multiple USC SharePoint lists:
@@ -70,6 +72,7 @@ This extension provides intelligent search suggestions with the following capabi
 - **Real-time Suggestions**: Provides up to 8 contextual suggestions as users type
 
 ### Supported Query Types
+
 - **Training Queries**: "how to create reports", "training videos", "tutorial"
 - **Glossary Queries**: "what is tableau", "define cognos", "meaning of vpn"
 - **Report Queries**: "reports", "dashboard", "power automate"

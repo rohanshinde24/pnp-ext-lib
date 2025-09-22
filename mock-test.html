@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Suggestions Provider Mock Test</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+      }
+      .test-section {
+        margin: 20px 0;
+        padding: 15px;
+        border: 1px solid #ddd;
+      }
+      .success {
+        color: green;
+      }
+      .error {
+        color: red;
+      }
+      input {
+        width: 300px;
+        padding: 8px;
+        margin: 10px 0;
+      }
+      button {
+        padding: 8px 15px;
+        margin: 5px;
+      }
+      #results {
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🧪 Suggestions Provider Mock Test</h1>
+
+    <div class="test-section">
+      <h3>Test Search Query</h3>
+      <input
+        type="text"
+        id="searchInput"
+        placeholder="Type a search query (e.g., 'tableau dashboard')"
+      />
+      <button onclick="testSearch()">Test Search</button>
+      <button onclick="testZeroTerm()">Test Zero Term</button>
+    </div>
+
+    <div class="test-section">
+      <h3>Test Results</h3>
+      <div id="results"></div>
+    </div>
+
+    <script>
+      // Mock configuration
+      const CONFIG = {
+        MAX_SUGGESTIONS: 8,
+        SEARCH_CANDIDATES: 30,
+        MIN_SCORE_THRESHOLD: 25,
+        SIMILARITY_WEIGHTS: { title: 1.0, content: 0.6, metadata: 0.4 },
+      };
+
+      // Mock data sources
+      const MOCK_SOURCES = [
+        {
+          name: "FAQs",
+          path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/FAQs",
+          priority: "critical",
+        },
+        {
+          name: "Training",
+          path: "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Training",
+          priority: "critical",
+        },
+      ];
+
+      // Mock search results
+      const MOCK_RESULTS = [
+        {
+          Cells: [
+            { Key: "Title", Value: "How to Create Tableau Dashboards" },
+            {
+              Key: "Path",
+              Value:
+                "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/Training/DispForm.aspx?ID=1",
+            },
+            { Key: "ListId", Value: "training-list-id" },
+            { Key: "ListItemId", Value: "1" },
+            {
+              Key: "HitHighlightedSummary",
+              Value: "Step-by-step guide for creating interactive dashboards",
+            },
+          ],
+        },
+        {
+          Cells: [
+            { Key: "Title", Value: "Tableau FAQ - Common Issues" },
+            {
+              Key: "Path",
+              Value:
+                "https://uscedu.sharepoint.com/sites/AdvancementBusinessIntelligenceHub/Lists/FAQs/DispForm.aspx?ID=2",
+            },
+            { Key: "ListId", Value: "faq-list-id" },
+            { Key: "ListItemId", Value: "2" },
+            {
+              Key: "HitHighlightedSummary",
+              Value: "Frequently asked questions about Tableau",
+            },
+          ],
+        },
+      ];
+
+      function log(message, type = "info") {
+        const results = document.getElementById("results");
+        const div = document.createElement("div");
+        div.className = type === "error" ? "error" : "success";
+        div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+        results.appendChild(div);
+      }
+
+      function normalize(text) {
+        return text
+          .toLowerCase()
+          .replace(/[^\w\s"]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
+
+      function extractTerms(text) {
+        const normalized = normalize(text);
+        const words = normalized.split(" ");
+        const stopwords = new Set([
+          "a",
+          "an",
+          "and",
+          "are",
+          "as",
+          "at",
+          "be",
+          "by",
+          "do",
+          "for",
+          "from",
+          "how",
+          "i",
+          "in",
+          "is",
+          "it",
+          "my",
+          "of",
+          "on",
+          "or",
+          "our",
+          "that",
+          "the",
+          "their",
+          "these",
+          "this",
+          "to",
+          "what",
+          "where",
+          "who",
+          "with",
+          "you",
+          "your",
+        ]);
+        return words.filter((word) => word.length > 2 && !stopwords.has(word));
+      }
+
+      function detectIntent(query) {
+        const normalized = normalize(query);
+        const patterns = [
+          {
+            pattern: /^(how\s+(to|do\s+i|can\s+i|should\s+i))/i,
+            intent: "task",
+            weight: 1.0,
+          },
+          {
+            pattern: /^(what\s+is|what\s+are)/i,
+            intent: "glossary",
+            weight: 1.0,
+          },
+          { pattern: /(tableau|cognos)/i, intent: "training", weight: 0.9 },
+        ];
+
+        let bestMatch = { intent: "general", confidence: 0 };
+        patterns.forEach((pattern) => {
+          if (pattern.pattern.test(normalized)) {
+            if (pattern.weight > bestMatch.confidence) {
+              bestMatch = {
+                intent: pattern.intent,
+                confidence: pattern.weight,
+              };
+            }
+          }
+        });
+        return bestMatch;
+      }
+
+      function calculateSimilarity(text1, text2) {
+        const words1 = extractTerms(text1);
+        const words2 = extractTerms(text2);
+
+        if (words1.length === 0 || words2.length === 0) return 0;
+
+        const set1 = [...new Set(words1)];
+        const set2 = [...new Set(words2)];
+        const intersection = set1.filter((word) => set2.includes(word));
+        const union = [...new Set([...set1, ...set2])];
+
+        return intersection.length / union.length;
+      }
+
+      function calculateScore(query, title, content, source, intent) {
+        let score = 0;
+
+        const titleSimilarity = calculateSimilarity(query, title);
+        const contentSimilarity = calculateSimilarity(query, content);
+
+        score += titleSimilarity * CONFIG.SIMILARITY_WEIGHTS.title * 100;
+        score += contentSimilarity * CONFIG.SIMILARITY_WEIGHTS.content * 100;
+
+        const priorityMultipliers = {
+          critical: 1.5,
+          high: 1.2,
+          medium: 1.0,
+          low: 0.8,
+        };
+        score *= priorityMultipliers[source.priority];
+
+        const intentWeight = source.intentWeights?.[intent.intent] || 0.5;
+        score *= 1 + intentWeight * intent.confidence;
+
+        return Math.round(score);
+      }
+
+      function testSearch() {
+        const query = document.getElementById("searchInput").value;
+        if (!query.trim()) {
+          log("Please enter a search query", "error");
+          return;
+        }
+
+        log(`🔍 Testing search for: "${query}"`);
+
+        // Process query
+        const terms = extractTerms(query);
+        const intent = detectIntent(query);
+
+        log(`📝 Extracted terms: [${terms.join(", ")}]`);
+        log(
+          `🎯 Detected intent: ${intent.intent} (confidence: ${intent.confidence})`
+        );
+
+        // Process mock results
+        const suggestions = [];
+
+        MOCK_RESULTS.forEach((row, index) => {
+          const cells = {};
+          row.Cells.forEach((cell) => {
+            cells[cell.Key] = cell.Value;
+          });
+
+          const title = cells.Title || "";
+          const content = `${title} ${cells.HitHighlightedSummary || ""}`;
+          const source = MOCK_SOURCES[index % MOCK_SOURCES.length];
+
+          const score = calculateScore(query, title, content, source, intent);
+
+          if (score >= CONFIG.MIN_SCORE_THRESHOLD) {
+            suggestions.push({
+              displayText: `[${source.name}] ${title}`,
+              score: score,
+            });
+          }
+
+          log(`📊 Result ${index + 1}: "${title}" - Score: ${score}`);
+        });
+
+        // Sort and display results
+        suggestions.sort((a, b) => b.score - a.score);
+        const finalSuggestions = suggestions.slice(0, CONFIG.MAX_SUGGESTIONS);
+
+        log(`✅ Final suggestions (${finalSuggestions.length}):`);
+        finalSuggestions.forEach((suggestion, index) => {
+          log(
+            `  ${index + 1}. ${suggestion.displayText} (Score: ${
+              suggestion.score
+            })`
+          );
+        });
+
+        if (finalSuggestions.length === 0) {
+          log("❌ No suggestions met the minimum score threshold", "error");
+        }
+      }
+
+      function testZeroTerm() {
+        log("🌟 Testing zero-term suggestions...");
+
+        const zeroTermSuggestions = [
+          { displayText: "Popular FAQs" },
+          { displayText: "Training Videos" },
+          { displayText: "Recent Reports" },
+          { displayText: "Glossary Terms" },
+        ];
+
+        log(`✅ Zero-term suggestions (${zeroTermSuggestions.length}):`);
+        zeroTermSuggestions.forEach((suggestion, index) => {
+          log(`  ${index + 1}. ${suggestion.displayText}`);
+        });
+      }
+
+      // Auto-test on page load
+      window.onload = function () {
+        log('🚀 Mock test page loaded. Enter a query and click "Test Search"');
+        log(
+          '💡 Try queries like: "tableau dashboard", "how to create reports", "cognos training"'
+        );
+      };
+    </script>
+  </body>
+</html>
